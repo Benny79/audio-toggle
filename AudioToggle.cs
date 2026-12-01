@@ -258,6 +258,7 @@ namespace AudioToggle {
   public class Runner {
     public string HeadsetMatch, SpeakerMatch, DllPath, LogPath, HeadsetSound, SpeakerSound;
     public int[] HeadsetColor, SpeakerColor, OtherColor, BaseColor;
+    public int[] TrayColor = new int[] { 0, 100, 0 };
     public uint Mods, Vk;
     public int PollMs = 1500;
     public string ConfigPath, HotkeyText, Repo, VersionPath, UpdateScript;
@@ -328,7 +329,7 @@ namespace AudioToggle {
       if (BaseColor != null && BaseColor.Length == 3) Led.SetAll(BaseColor[0], BaseColor[1], BaseColor[2]);
       Led.SetG1(c[0], c[1], c[2]);
       tray.Text = "Audio: " + label;
-      Color tint = label == "Other" ? Color.White : Col(c);
+      Color tint = Col(TrayColor);   // same colour for every state; the glyph shows which device
       Icon icon = IconFor(label, tint);
       if (tray.Icon != icon) { tray.Icon = icon; if (form != null) form.Icon = icon; }
       if (cur != lastId) Log("Output is now: " + label);
@@ -571,6 +572,7 @@ namespace AudioToggle {
         r.SpeakerColor = Rgb(Get(cfg, "SpeakerColor", "100,0,0")) ?? new int[] { 100, 0, 0 };
         r.OtherColor   = Rgb(Get(cfg, "OtherColor", "100,50,0")) ?? new int[] { 100, 50, 0 };
         r.BaseColor    = Rgb(Get(cfg, "BaseColor", ""));
+        r.TrayColor    = Rgb(Get(cfg, "TrayColor", "0,100,0")) ?? new int[] { 0, 100, 0 };
         r.HeadsetSound = Get(cfg, "HeadsetSound", Path.Combine(media, "Speech On.wav"));
         r.SpeakerSound = Get(cfg, "SpeakerSound", Path.Combine(media, "Speech Off.wav"));
         r.DllPath      = Path.Combine(dir, "LogitechLedEnginesWrapper.dll");
