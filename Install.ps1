@@ -37,6 +37,22 @@ if (-not (Test-Path (Join-Path $dir 'LogitechLedEnginesWrapper.dll'))) {
 $ini = Join-Path $dir 'AudioToggle.ini'
 if (-not (Test-Path $ini)) { Copy-Item (Join-Path $dir 'AudioToggle.default.ini') $ini }
 
+# Headset power status: fetch HeadsetControl's portable exe (github.com/Sapd/HeadsetControl) if missing
+$hc = Join-Path $dir 'headsetcontrol.exe'
+if (-not (Test-Path $hc)) {
+    try {
+        Write-Host "Downloading HeadsetControl (for headset power status)..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $rel   = Invoke-RestMethod 'https://api.github.com/repos/Sapd/HeadsetControl/releases/latest' -Headers @{ 'User-Agent' = 'AudioToggle' }
+        $asset = $rel.assets | Where-Object { $_.name -eq 'headsetcontrol-windows-x86_64.exe' } | Select-Object -First 1
+        if (-not $asset) { throw "no portable Windows exe in release $($rel.tag_name)" }
+        Invoke-WebRequest $asset.browser_download_url -OutFile $hc -UseBasicParsing -Headers @{ 'User-Agent' = 'AudioToggle' }
+        Write-Host "  HeadsetControl $($rel.tag_name) installed."
+    } catch {
+        Write-Warning "Couldn't download HeadsetControl ($_). Headset power will show as unavailable."
+    }
+}
+
 # Build the exe
 Write-Host "Building AudioToggle.exe..."
 if (Test-Path $exe) { Remove-Item $exe -Force }
