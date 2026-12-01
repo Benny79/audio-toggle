@@ -40,7 +40,7 @@ if (-not (Test-Path $ini)) { Copy-Item (Join-Path $dir 'AudioToggle.default.ini'
 # Build the exe
 Write-Host "Building AudioToggle.exe..."
 if (Test-Path $exe) { Remove-Item $exe -Force }
-$src = Get-Content (Join-Path $dir 'AudioToggle.cs') -Raw
+$src = Get-Content (Join-Path $dir 'AudioToggle.cs') -Raw -Encoding UTF8
 Add-Type -TypeDefinition $src `
          -ReferencedAssemblies System.Windows.Forms, System.Drawing `
          -OutputAssembly $exe -OutputType WindowsApplication

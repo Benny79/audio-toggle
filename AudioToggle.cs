@@ -136,59 +136,103 @@ namespace AudioToggle {
   }
 
   public class StatusForm : Form {
-    Label dot, lblNow, lblNowDev, lblNext, lblPower, lblInfo, lblVersion;
+    Label lblNow, lblNowDev, lblNext, lblPower, lblInfo, lblVersion;
+    Panel dot; Color dotColor = Color.Gray;
     Button btn, btnUpdate;
     public event EventHandler ToggleClicked, UpdateClicked;
+    static readonly Color Bg = Color.FromArgb(32, 32, 36), Dim = Color.FromArgb(150, 150, 160), Fg = Color.White;
+    float scale = 1f;
+    int S(int px) { return (int)Math.Round(px * scale); }
 
-    static Label Lbl(string text, int x, int y, float size, FontStyle style, Color color) {
+    static Label Lbl(string text, float size, FontStyle style, Color color) {
       Label l = new Label();
-      l.Text = text; l.Location = new Point(x, y); l.AutoSize = true;
+      l.Text = text; l.AutoSize = true; l.Margin = new Padding(0);
       l.Font = new Font("Segoe UI", size, style); l.ForeColor = color;
       return l;
     }
+    Label Section(string text) {
+      Label l = Lbl(text, 8f, FontStyle.Bold, Dim);
+      l.Margin = new Padding(0, S(14), 0, S(3));
+      return l;
+    }
+    Button Btn(string text, Color back) {
+      Button b = new Button();
+      b.Text = text; b.AutoSize = true; b.FlatStyle = FlatStyle.Flat;
+      b.BackColor = back; b.ForeColor = Fg; b.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+      b.FlatAppearance.BorderSize = 0; b.Padding = new Padding(S(10), S(4), S(10), S(4));
+      b.Cursor = Cursors.Hand;
+      return b;
+    }
 
     public StatusForm() {
+      using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
       Text = "AudioToggle";
       FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
       StartPosition = FormStartPosition.CenterScreen;
-      ClientSize = new Size(380, 276);
-      BackColor = Color.FromArgb(32, 32, 36);
-      Icon = SystemIcons.Information;
-      Color dim = Color.FromArgb(150, 150, 160), fg = Color.White;
+      BackColor = Bg; Icon = SystemIcons.Information;
+      AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+      int width = S(380);
 
-      Controls.Add(Lbl("CURRENT OUTPUT", 18, 14, 8f, FontStyle.Bold, dim));
-      dot = Lbl("●", 14, 32, 18f, FontStyle.Regular, Color.Gray);
-      lblNow = Lbl("...", 44, 36, 14f, FontStyle.Bold, fg);
-      lblNowDev = Lbl("", 46, 64, 8.5f, FontStyle.Regular, dim);
-      Controls.Add(dot); Controls.Add(lblNow); Controls.Add(lblNowDev);
+      TableLayoutPanel root = new TableLayoutPanel();
+      root.ColumnCount = 1; root.AutoSize = true; root.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+      root.Padding = new Padding(S(18), S(6), S(18), S(16));
+      root.MinimumSize = new Size(width, 0);
+      root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+      int inner = width - S(36);
 
-      Controls.Add(Lbl("G1 SWITCHES TO", 18, 96, 8f, FontStyle.Bold, dim));
-      lblNext = Lbl("...", 18, 114, 10f, FontStyle.Regular, fg);
-      Controls.Add(lblNext);
+      // Current output: coloured dot + name, device underneath
+      root.Controls.Add(Section("CURRENT OUTPUT"));
+      FlowLayoutPanel nowRow = new FlowLayoutPanel();
+      nowRow.AutoSize = true; nowRow.WrapContents = false; nowRow.Margin = new Padding(0);
+      dot = new Panel();
+      dot.Size = new Size(S(14), S(14)); dot.Margin = new Padding(0, S(9), S(8), 0);
+      dot.Paint += (s, e) => {
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (SolidBrush br = new SolidBrush(dotColor)) e.Graphics.FillEllipse(br, 0, 0, dot.Width - 1, dot.Height - 1);
+      };
+      lblNow = Lbl("...", 15f, FontStyle.Bold, Fg);
+      nowRow.Controls.Add(dot); nowRow.Controls.Add(lblNow);
+      root.Controls.Add(nowRow);
+      lblNowDev = Lbl("", 9f, FontStyle.Regular, Dim);
+      lblNowDev.MaximumSize = new Size(inner, 0);
+      root.Controls.Add(lblNowDev);
 
-      Controls.Add(Lbl("HEADSET POWER", 18, 146, 8f, FontStyle.Bold, dim));
-      lblPower = Lbl("Checking...", 18, 164, 10f, FontStyle.Regular, fg);
-      Controls.Add(lblPower);
-
-      lblInfo = Lbl("", 18, 202, 8f, FontStyle.Regular, dim);
-      Controls.Add(lblInfo);
-
-      btn = new Button();
-      btn.Text = "Switch"; btn.Location = new Point(250, 100); btn.Size = new Size(112, 44);
-      btn.FlatStyle = FlatStyle.Flat; btn.BackColor = Color.FromArgb(0, 120, 215); btn.ForeColor = fg;
-      btn.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-      btn.FlatAppearance.BorderSize = 0;
+      // Switch target + button
+      root.Controls.Add(Section("G1 SWITCHES TO"));
+      lblNext = Lbl("...", 10f, FontStyle.Regular, Fg);
+      lblNext.MaximumSize = new Size(inner, 0);
+      root.Controls.Add(lblNext);
+      btn = Btn("Switch", Color.FromArgb(0, 120, 215));
+      btn.Dock = DockStyle.Fill; btn.Margin = new Padding(0, S(10), 0, 0);
       btn.Click += (s, e) => { if (ToggleClicked != null) ToggleClicked(this, EventArgs.Empty); };
-      Controls.Add(btn);
+      root.Controls.Add(btn);
 
-      lblVersion = Lbl("Version: checking...", 18, 240, 8f, FontStyle.Regular, dim);
-      Controls.Add(lblVersion);
-      btnUpdate = new Button();
-      btnUpdate.Text = "Check"; btnUpdate.Location = new Point(270, 232); btnUpdate.Size = new Size(92, 30);
-      btnUpdate.FlatStyle = FlatStyle.Flat; btnUpdate.BackColor = Color.FromArgb(60, 60, 68); btnUpdate.ForeColor = fg;
-      btnUpdate.FlatAppearance.BorderSize = 0;
+      // Power
+      root.Controls.Add(Section("HEADSET POWER"));
+      lblPower = Lbl("Checking...", 10f, FontStyle.Regular, Fg);
+      lblPower.MaximumSize = new Size(inner, 0);
+      root.Controls.Add(lblPower);
+
+      // Footer: info + version/update
+      lblInfo = Lbl("", 8.5f, FontStyle.Regular, Dim);
+      lblInfo.Margin = new Padding(0, S(16), 0, 0);
+      root.Controls.Add(lblInfo);
+
+      TableLayoutPanel foot = new TableLayoutPanel();
+      foot.ColumnCount = 2; foot.AutoSize = true; foot.Dock = DockStyle.Fill; foot.Margin = new Padding(0, S(8), 0, 0);
+      foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+      foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+      lblVersion = Lbl("Version: checking...", 8.5f, FontStyle.Regular, Dim);
+      lblVersion.Anchor = AnchorStyles.Left;
+      lblVersion.MaximumSize = new Size(inner - S(100), 0);
+      btnUpdate = Btn("Check", Color.FromArgb(60, 60, 68));
+      btnUpdate.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+      btnUpdate.Anchor = AnchorStyles.Right; btnUpdate.Margin = new Padding(S(8), 0, 0, 0);
       btnUpdate.Click += (s, e) => { if (UpdateClicked != null) UpdateClicked(this, EventArgs.Empty); };
-      Controls.Add(btnUpdate);
+      foot.Controls.Add(lblVersion, 0, 0); foot.Controls.Add(btnUpdate, 1, 0);
+      root.Controls.Add(foot);
+
+      Controls.Add(root);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e) {
@@ -197,8 +241,10 @@ namespace AudioToggle {
     }
 
     public void SetState(string now, string nowDevice, Color color, string next, bool canSwitch) {
-      lblNow.Text = now; lblNowDev.Text = nowDevice; dot.ForeColor = color;
+      lblNow.Text = now; lblNowDev.Text = nowDevice;
+      dotColor = color; dot.Invalidate();
       lblNext.Text = next; btn.Enabled = canSwitch;
+      btn.Text = canSwitch ? "Switch to " + (now == "Headset" ? "Speakers" : "Headset") : "Switch";
     }
     public void SetPower(string text) { lblPower.Text = text; }
     public void SetInfo(string text) { lblInfo.Text = text; }
@@ -250,7 +296,7 @@ namespace AudioToggle {
         string curName = "";
         foreach (AudioDev d in Audio.ListOutputs()) if (d.Id == cur) curName = d.Name;
         string nextText = next == null ? "Nothing to switch to"
-                        : (next == hs ? "Headset" : "Speakers") + "  -  " + next.Name;
+                        : (next == hs ? "Headset" : "Speakers") + "\n" + next.Name;
         form.SetState(label, curName, Col(c), nextText, next != null);
         form.SetInfo("Hotkey " + HotkeyText + "   |   G1 lighting " + (Led.Ok ? "on" : "off"));
       }
@@ -457,8 +503,12 @@ namespace AudioToggle {
       return m;
     }
 
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
     [STAThread]
     public static void Main() {
+      try { SetProcessDPIAware(); } catch { }   // crisp text on scaled displays
+      Application.EnableVisualStyles();
       bool created;
       using (Mutex mutex = new Mutex(true, "Global\\BenAudioToggle", out created)) {
         if (!created) return;   // already running
