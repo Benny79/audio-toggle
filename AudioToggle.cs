@@ -277,6 +277,45 @@ namespace AudioToggle {
             (exclude == null || d.Name.IndexOf(exclude, StringComparison.OrdinalIgnoreCase) < 0)) return d;
       return null;
     }
+    // ---- Tray icon: headphones / speaker glyph from Windows' icon font, tinted like G1 ----
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    Dictionary<string, Icon> icons = new Dictionary<string, Icon>();
+    static string iconFont;
+
+    static string IconFont() {
+      if (iconFont != null) return iconFont;
+      iconFont = "";
+      using (System.Drawing.Text.InstalledFontCollection fc = new System.Drawing.Text.InstalledFontCollection())
+        foreach (string want in new string[] { "Segoe Fluent Icons", "Segoe MDL2 Assets" })
+          foreach (FontFamily f in fc.Families)
+            if (f.Name == want) { iconFont = want; return iconFont; }
+      return iconFont;
+    }
+
+    Icon IconFor(string label, Color color) {
+      Icon ic;
+      if (icons.TryGetValue(label, out ic)) return ic;
+      string font = IconFont();
+      if (font == "") return SystemIcons.Information;
+      string glyph = label == "Headset" ? "\uE7F6" : label == "Speakers" ? "\uE7F5" : "\uE767";   // Headphone / Speakers / Volume
+      int size = SystemInformation.SmallIconSize.Width;
+      using (Bitmap bmp = new Bitmap(size, size))
+      using (Graphics g = Graphics.FromImage(bmp))
+      using (Font f = new Font(font, size * 0.78f, GraphicsUnit.Pixel))
+      using (SolidBrush br = new SolidBrush(color))
+      using (StringFormat sf = new StringFormat()) {
+        g.Clear(Color.Transparent);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center;
+        g.DrawString(glyph, f, br, new RectangleF(0, 0, size, size), sf);
+        IntPtr h = bmp.GetHicon();
+        ic = (Icon)Icon.FromHandle(h).Clone();
+        DestroyIcon(h);
+      }
+      icons[label] = ic;
+      return ic;
+    }
+
     static Color Col(int[] c) { return Color.FromArgb(c[0] * 255 / 100, c[1] * 255 / 100, c[2] * 255 / 100); }
 
     void UpdateState() {
@@ -289,6 +328,9 @@ namespace AudioToggle {
       if (BaseColor != null && BaseColor.Length == 3) Led.SetAll(BaseColor[0], BaseColor[1], BaseColor[2]);
       Led.SetG1(c[0], c[1], c[2]);
       tray.Text = "Audio: " + label;
+      Color tint = label == "Other" ? Color.White : Col(c);
+      Icon icon = IconFor(label, tint);
+      if (tray.Icon != icon) { tray.Icon = icon; if (form != null) form.Icon = icon; }
       if (cur != lastId) Log("Output is now: " + label);
       lastId = cur;
 
@@ -305,6 +347,7 @@ namespace AudioToggle {
     void ShowWindow() {
       if (form == null) {
         form = new StatusForm();
+        if (tray.Icon != null) form.Icon = tray.Icon;
         form.ToggleClicked += (s, e) => { Log("Toggle from window"); Toggle(); };
         form.UpdateClicked += (s, e) => { if (updateAvailable) RunUpdate(); else { form.SetVersion("Checking for updates...", false); CheckForUpdate(); } };
       }
