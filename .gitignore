@@ -1,0 +1,8 @@
+# Built / local-only files
+AudioToggle.exe
+AudioToggle.ini
+AudioToggle.log
+version.txt
+# Third-party binaries (download separately, see README)
+LogitechLedEnginesWrapper.dll
+headsetcontrol.exe
