@@ -28,7 +28,7 @@ Built for a Logitech G915 + PRO X 2 LIGHTSPEED, but any per-key-RGB G keyboard a
 
 - Audio follows the headset's power automatically (delays and on/off in **Settings**).
 - Tray → *Toggle now* or the window's **Switch** button switches manually.
-- **Double-click the tray icon** to open the window: current output, what G1 switches to, a Switch button,
+- **Double-click the tray icon** to open the window: current output, what it would switch to, a Switch button,
   headset power, and version / Update.
 - Settings live in `AudioToggle.ini` (device names, colours, sounds, auto-switch delays). Edit, then tray → *Restart*.
 - `AudioToggle.log` records what happened if something misbehaves.
