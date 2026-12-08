@@ -119,22 +119,6 @@ namespace AudioToggle {
     public static void Shutdown() { if (Ok) { LogiLedShutdown(); Ok = false; } }
   }
 
-  public class HotkeyWindow : NativeWindow, IDisposable {
-    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
-    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    public event EventHandler Pressed;
-    public HotkeyWindow(uint mods, uint vk) {
-      CreateHandle(new CreateParams());
-      if (!RegisterHotKey(Handle, 1, mods | 0x4000, vk))   // MOD_NOREPEAT
-        throw new Exception("RegisterHotKey failed - is that key combo already used by another app?");
-    }
-    protected override void WndProc(ref Message m) {
-      if (m.Msg == 0x0312 && Pressed != null) Pressed(this, EventArgs.Empty);   // WM_HOTKEY
-      base.WndProc(ref m);
-    }
-    public void Dispose() { UnregisterHotKey(Handle, 1); DestroyHandle(); }
-  }
-
   public class StatusForm : Form {
     Label lblNow, lblNowDev, lblNext, lblPower, lblInfo, lblVersion;
     Panel dot; Color dotColor = Color.Gray;
@@ -198,7 +182,7 @@ namespace AudioToggle {
       root.Controls.Add(lblNowDev);
 
       // Switch target + button
-      root.Controls.Add(Section("G1 SWITCHES TO"));
+      root.Controls.Add(Section("SWITCHES TO"));
       lblNext = Lbl("...", 10f, FontStyle.Regular, Fg);
       lblNext.MaximumSize = new Size(inner, 0);
       root.Controls.Add(lblNext);
@@ -319,9 +303,8 @@ namespace AudioToggle {
     public string HeadsetMatch, SpeakerMatch, DllPath, LogPath, HeadsetSound, SpeakerSound;
     public int[] HeadsetColor, SpeakerColor, OtherColor, BaseColor;
     public int[] TrayColor = new int[] { 0, 100, 0 };
-    public uint Mods, Vk;
     public int PollMs = 1500;
-    public string ConfigPath, HotkeyText, Repo, VersionPath, UpdateScript;
+    public string ConfigPath, Repo, VersionPath, UpdateScript;
     volatile bool checking; volatile bool updateAvailable;
     StatusForm form;
     volatile bool powerBusy;
@@ -401,7 +384,7 @@ namespace AudioToggle {
         string nextText = next == null ? "Nothing to switch to"
                         : (next == hs ? "Headset" : "Speakers") + "\n" + next.Name;
         form.SetState(label, curName, Col(c), nextText, next != null);
-        form.SetInfo("Hotkey " + HotkeyText + "   |   G1 lighting " + (Led.Ok ? "on" : "off"));
+        form.SetInfo("Auto-switch " + (AutoSwitch ? "on" : "off") + "   |   G1 lighting " + (Led.Ok ? "on" : "off"));
       }
     }
 
@@ -623,14 +606,6 @@ namespace AudioToggle {
       Log("LED SDK init: " + led);
       if (!File.Exists(DllPath)) tray.ShowBalloonTip(5000, "AudioToggle", "LogitechLedEnginesWrapper.dll not found next to the app - G1 won't light up.", ToolTipIcon.Warning);
 
-      HotkeyWindow hk;
-      try { hk = new HotkeyWindow(Mods, Vk); Log("Hotkey registered"); }
-      catch (Exception ex) {
-        Log("Hotkey FAILED: " + ex.Message);
-        tray.ShowBalloonTip(5000, "AudioToggle", ex.Message, ToolTipIcon.Error);
-        System.Threading.Thread.Sleep(5000); tray.Dispose(); Led.Shutdown(); return;
-      }
-      hk.Pressed += (s, e) => { Log("Hotkey pressed"); try { Toggle(); } catch (Exception ex) { Log("ERROR " + ex); } };
 
       System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
       t.Interval = PollMs;
@@ -650,7 +625,7 @@ namespace AudioToggle {
       t.Start();
       Application.Run();
 
-      t.Stop(); hk.Dispose(); Led.Shutdown();
+      t.Stop(); Led.Shutdown();
       if (form != null) form.Dispose();
       tray.Visible = false; tray.Dispose();
       Log("---- exit ----");
@@ -678,15 +653,6 @@ namespace AudioToggle {
       if (p.Length != 3) return null;
       return new int[] { int.Parse(p[0].Trim()), int.Parse(p[1].Trim()), int.Parse(p[2].Trim()) };
     }
-    static uint Mods(string v) {
-      uint m = 0;
-      foreach (string part in v.Split('+')) {
-        string p = part.Trim().ToLowerInvariant();
-        if (p == "alt") m |= 0x1; else if (p == "ctrl" || p == "control") m |= 0x2;
-        else if (p == "shift") m |= 0x4; else if (p == "win") m |= 0x8;
-      }
-      return m;
-    }
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -706,9 +672,6 @@ namespace AudioToggle {
         r.ConfigPath   = cfgPath;
         r.HeadsetMatch = Get(cfg, "HeadsetMatch", "PRO X 2");
         r.SpeakerMatch = Get(cfg, "SpeakerMatch", "High Definition Audio Device");
-        r.Mods         = Mods(Get(cfg, "HotkeyModifiers", "Ctrl+Alt+Shift"));
-        r.Vk           = (uint)(Keys)Enum.Parse(typeof(Keys), Get(cfg, "HotkeyKey", "F9"), true);
-        r.HotkeyText   = Get(cfg, "HotkeyModifiers", "Ctrl+Alt+Shift") + "+" + Get(cfg, "HotkeyKey", "F9");
         r.HeadsetColor = Rgb(Get(cfg, "HeadsetColor", "0,100,0")) ?? new int[] { 0, 100, 0 };
         r.SpeakerColor = Rgb(Get(cfg, "SpeakerColor", "100,0,0")) ?? new int[] { 100, 0, 0 };
         r.OtherColor   = Rgb(Get(cfg, "OtherColor", "100,50,0")) ?? new int[] { 100, 50, 0 };

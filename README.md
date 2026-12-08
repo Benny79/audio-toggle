@@ -1,7 +1,7 @@
 # AudioToggle
 
-Press **G1** on a Logitech G keyboard to switch Windows audio between a headset and speakers.
-G1 lights **green** on the headset and **red** on the speakers. A sound plays on the device you
+Switches Windows audio to a headset when it's powered on and back to the speakers when it's off.
+G1 on a Logitech G keyboard lights **green** on the headset and **red** on the speakers. A sound plays on the device you
 switched to. A small tray app has a status window, and an Update button pulls new versions from this repo.
 
 Built for a Logitech G915 + PRO X 2 LIGHTSPEED, but any per-key-RGB G keyboard and any two playback devices work.
@@ -22,16 +22,15 @@ Built for a Logitech G915 + PRO X 2 LIGHTSPEED, but any per-key-RGB G keyboard a
 
 ## G HUB setup
 
-- Keyboard → **Assignments** → **Macros** → new **No Repeat** macro recording **Ctrl+Alt+Shift+F9** → drag it onto **G1**.
-  (Assignments only shows when the keyboard is on LIGHTSPEED and Onboard Memory Mode is off.)
-- G HUB **Settings** → enable **Allow games & applications to control illumination**.
+- G HUB **Settings** → enable **Allow games & applications to control illumination** (for the G1 status light).
 
 ## Using it
 
-- **G1** or tray → *Toggle now* switches output.
+- Audio follows the headset's power automatically (delays and on/off in **Settings**).
+- Tray → *Toggle now* or the window's **Switch** button switches manually.
 - **Double-click the tray icon** to open the window: current output, what G1 switches to, a Switch button,
   headset power, and version / Update.
-- Settings live in `AudioToggle.ini` (device names, hotkey, colours, sounds). Edit, then tray → *Restart*.
+- Settings live in `AudioToggle.ini` (device names, colours, sounds, auto-switch delays). Edit, then tray → *Restart*.
 - `AudioToggle.log` records what happened if something misbehaves.
 
 ## Update / uninstall
