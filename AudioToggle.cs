@@ -403,12 +403,46 @@ namespace AudioToggle {
       powerBusy = true;
       ThreadPool.QueueUserWorkItem(_ => {
         string text = QueryPower();
-        powerText = text; powerBusy = false;
-        try {
-          if (form != null && form.IsHandleCreated)
-            form.BeginInvoke((MethodInvoker)(() => form.SetPower(text)));
-        } catch { }
+        powerBusy = false;
+        try { if (ui.IsHandleCreated) ui.BeginInvoke((MethodInvoker)(() => OnPower(text))); } catch { }
       });
+    }
+
+    // ---- Auto-switch: follow the headset's power state (runs on the UI thread) ----
+    public bool AutoSwitch = true;
+    public int PowerPollSeconds = 3;
+    Control ui;                 // hidden control used to get back onto the UI thread
+    int headsetState = -2;      // -2 = no reading yet, 0 = off, 1 = on
+    int pendingState = -1, pendingCount;
+    ToolStripMenuItem autoItem;
+
+    void OnPower(string text) {
+      if (text != powerText) Log("Power: " + text);
+      powerText = text;
+      if (form != null && form.Visible) form.SetPower(text);
+
+      int st = text.StartsWith("On") ? 1 : text.StartsWith("Off") ? 0 : -1;
+      // Some dongles stop reporting the headset entirely when it's off: once we've seen it on,
+      // treat "not detected" as off too.
+      if (st < 0 && text.StartsWith("Headset not detected") && headsetState >= 0) st = 0;
+      if (st < 0) return;                                   // unknown: change nothing
+      if (st == pendingState) pendingCount++; else { pendingState = st; pendingCount = 1; }
+      if (pendingCount < 2 || st == headsetState) return;   // need 2 matching readings in a row
+      int prev = headsetState;
+      headsetState = st;
+      Log("Headset is now " + (st == 1 ? "ON" : "OFF") + (prev == -2 ? " (first reading)" : ""));
+      if (!AutoSwitch) return;
+
+      string cur = Audio.DefaultOutputId();
+      AudioDev hs = Find(HeadsetMatch, null), sp = Find(SpeakerMatch, HeadsetMatch);
+      if (st == 1 && prev != -2 && hs != null && cur != hs.Id) {
+        Log("Auto-switch: headset turned on -> " + hs.Name);
+        Audio.SetDefault(hs.Id); PlayCue(HeadsetSound);
+      } else if (st == 0 && sp != null && (hs == null || cur == hs.Id)) {
+        Log("Auto-switch: headset off -> " + sp.Name);
+        Audio.SetDefault(sp.Id); PlayCue(SpeakerSound);
+      }
+      UpdateState();
     }
     static string QueryPower() {
       string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "headsetcontrol.exe");
@@ -473,12 +507,18 @@ namespace AudioToggle {
       menu.Items.Add("Open window", null, (s, e) => ShowWindow());
       menu.Items.Add("Check for updates", null, (s, e) => ShowWindow());
       menu.Items.Add("Toggle now", null, (s, e) => { Log("Toggle from tray"); Toggle(); });
+      autoItem = new ToolStripMenuItem("Auto-switch with headset power");
+      autoItem.CheckOnClick = true; autoItem.Checked = AutoSwitch;
+      autoItem.CheckedChanged += (s, e) => { AutoSwitch = autoItem.Checked; Log("Auto-switch " + (AutoSwitch ? "enabled" : "disabled")); };
+      menu.Items.Add(autoItem);
       menu.Items.Add("Open settings", null, (s, e) => { try { Process.Start("notepad.exe", "\"" + ConfigPath + "\""); } catch { } });
       menu.Items.Add("Open log", null, (s, e) => { try { Process.Start("notepad.exe", "\"" + LogPath + "\""); } catch { } });
       menu.Items.Add("Restart (apply settings)", null, (s, e) => { RestartRequested = true; Application.ExitThread(); });
       menu.Items.Add("Exit", null, (s, e) => Application.ExitThread());
       tray.ContextMenuStrip = menu;
       tray.DoubleClick += (s, e) => ShowWindow();
+      ui = new Control(); ui.CreateControl();
+      IntPtr forceHandle = ui.Handle;   // make sure the handle exists on this thread
 
       bool led = File.Exists(DllPath) && Led.Init(DllPath);
       Log("LED SDK init: " + led);
@@ -501,11 +541,13 @@ namespace AudioToggle {
           // G HUB may start after us at login: keep retrying the lighting SDK until it answers
           if (!Led.Ok && ticks % 7 == 0 && File.Exists(DllPath) && Led.Init(DllPath)) { Log("LED SDK init (retry): True"); lastId = null; }
           if (Audio.DefaultOutputId() != lastId || ticks % 10 == 0) UpdateState();
-          if (form != null && form.Visible && ticks % 7 == 0) RefreshPower();
+          int powerEvery = Math.Max(1, PowerPollSeconds * 1000 / PollMs);
+          if ((AutoSwitch || (form != null && form.Visible)) && ticks % powerEvery == 0) RefreshPower();
         }
         catch (Exception ex) { Log("ERROR " + ex); }
       };
       UpdateState();
+      RefreshPower();
       t.Start();
       Application.Run();
 
@@ -581,6 +623,8 @@ namespace AudioToggle {
         r.UpdateScript = Path.Combine(dir, "Update.ps1");
         r.Repo         = Get(cfg, "UpdateRepo", "Benny79/audio-toggle");
         int poll; if (int.TryParse(Get(cfg, "PollMs", "1500"), out poll)) r.PollMs = poll;
+        r.AutoSwitch = !Get(cfg, "AutoSwitch", "true").Equals("false", StringComparison.OrdinalIgnoreCase);
+        int pps; if (int.TryParse(Get(cfg, "PowerPollSeconds", "3"), out pps) && pps > 0) r.PowerPollSeconds = pps;
 
         r.Run();
 
