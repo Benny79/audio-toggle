@@ -139,7 +139,7 @@ namespace AudioToggle {
     Label lblNow, lblNowDev, lblNext, lblPower, lblInfo, lblVersion;
     Panel dot; Color dotColor = Color.Gray;
     Button btn, btnUpdate;
-    public event EventHandler ToggleClicked, UpdateClicked;
+    public event EventHandler ToggleClicked, UpdateClicked, SettingsClicked;
     static readonly Color Bg = Color.FromArgb(32, 32, 36), Dim = Color.FromArgb(150, 150, 160), Fg = Color.White;
     float scale = 1f;
     int S(int px) { return (int)Math.Round(px * scale); }
@@ -219,17 +219,22 @@ namespace AudioToggle {
       root.Controls.Add(lblInfo);
 
       TableLayoutPanel foot = new TableLayoutPanel();
-      foot.ColumnCount = 2; foot.AutoSize = true; foot.Dock = DockStyle.Fill; foot.Margin = new Padding(0, S(8), 0, 0);
+      foot.ColumnCount = 3; foot.AutoSize = true; foot.Dock = DockStyle.Fill; foot.Margin = new Padding(0, S(8), 0, 0);
       foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+      foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
       foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
       lblVersion = Lbl("Version: checking...", 8.5f, FontStyle.Regular, Dim);
       lblVersion.Anchor = AnchorStyles.Left;
-      lblVersion.MaximumSize = new Size(inner - S(100), 0);
+      lblVersion.MaximumSize = new Size(inner - S(190), 0);
+      Button btnSettings = Btn("Settings", Color.FromArgb(60, 60, 68));
+      btnSettings.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+      btnSettings.Anchor = AnchorStyles.Right; btnSettings.Margin = new Padding(S(8), 0, 0, 0);
+      btnSettings.Click += (s, e) => { if (SettingsClicked != null) SettingsClicked(this, EventArgs.Empty); };
       btnUpdate = Btn("Check", Color.FromArgb(60, 60, 68));
       btnUpdate.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
       btnUpdate.Anchor = AnchorStyles.Right; btnUpdate.Margin = new Padding(S(8), 0, 0, 0);
       btnUpdate.Click += (s, e) => { if (UpdateClicked != null) UpdateClicked(this, EventArgs.Empty); };
-      foot.Controls.Add(lblVersion, 0, 0); foot.Controls.Add(btnUpdate, 1, 0);
+      foot.Controls.Add(lblVersion, 0, 0); foot.Controls.Add(btnSettings, 1, 0); foot.Controls.Add(btnUpdate, 2, 0);
       root.Controls.Add(foot);
 
       Controls.Add(root);
@@ -252,6 +257,61 @@ namespace AudioToggle {
       lblVersion.Text = text;
       btnUpdate.Text = updateAvailable ? "Update" : "Check";
       btnUpdate.BackColor = updateAvailable ? Color.FromArgb(16, 124, 16) : Color.FromArgb(60, 60, 68);
+    }
+  }
+
+  public class SettingsForm : Form {
+    public CheckBox Auto;
+    public NumericUpDown OnDelay, OffDelay;
+    static readonly Color Bg = Color.FromArgb(32, 32, 36), Dim = Color.FromArgb(150, 150, 160);
+
+    static NumericUpDown Num(double v) {
+      NumericUpDown n = new NumericUpDown();
+      n.Minimum = 0; n.Maximum = 120; n.DecimalPlaces = 1; n.Increment = 0.5m;
+      n.Value = (decimal)Math.Max(0, Math.Min(120, v)); n.Width = 70;
+      n.BackColor = Color.FromArgb(48, 48, 54); n.ForeColor = Color.White;
+      n.Anchor = AnchorStyles.Left;
+      return n;
+    }
+    static Label L(string text, bool dim) {
+      Label l = new Label(); l.Text = text; l.AutoSize = true; l.Anchor = AnchorStyles.Left;
+      l.ForeColor = dim ? Dim : Color.White; if (dim) l.Font = new Font("Segoe UI", 8.5f);
+      l.Margin = new Padding(0, 6, 12, 6);
+      return l;
+    }
+
+    public SettingsForm(bool auto, double onDelay, double offDelay) {
+      Text = "AudioToggle settings";
+      FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
+      StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false;
+      BackColor = Bg; ForeColor = Color.White; Font = new Font("Segoe UI", 9.5f);
+      AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+
+      TableLayoutPanel t = new TableLayoutPanel();
+      t.ColumnCount = 2; t.AutoSize = true; t.Padding = new Padding(18, 14, 18, 14);
+
+      Auto = new CheckBox(); Auto.Text = "Switch automatically when the headset turns on or off";
+      Auto.AutoSize = true; Auto.Checked = auto; Auto.Margin = new Padding(0, 0, 0, 10);
+      t.Controls.Add(Auto, 0, 0); t.SetColumnSpan(Auto, 2);
+
+      OnDelay = Num(onDelay); OffDelay = Num(offDelay);
+      t.Controls.Add(L("Switch to headset after it turns on (seconds)", false), 0, 1); t.Controls.Add(OnDelay, 1, 1);
+      t.Controls.Add(L("Switch to speakers after it turns off (seconds)", false), 0, 2); t.Controls.Add(OffDelay, 1, 2);
+      Label hint = L("0 = as soon as it's noticed. Headset power is checked about once a second.", true);
+      t.Controls.Add(hint, 0, 3); t.SetColumnSpan(hint, 2);
+
+      FlowLayoutPanel buttons = new FlowLayoutPanel();
+      buttons.FlowDirection = FlowDirection.RightToLeft; buttons.AutoSize = true; buttons.Dock = DockStyle.Fill;
+      buttons.Margin = new Padding(0, 12, 0, 0);
+      Button save = new Button(); save.Text = "Save"; save.DialogResult = DialogResult.OK; save.AutoSize = true;
+      save.FlatStyle = FlatStyle.Flat; save.FlatAppearance.BorderSize = 0; save.BackColor = Color.FromArgb(0, 120, 215);
+      Button cancel = new Button(); cancel.Text = "Cancel"; cancel.DialogResult = DialogResult.Cancel; cancel.AutoSize = true;
+      cancel.FlatStyle = FlatStyle.Flat; cancel.FlatAppearance.BorderSize = 0; cancel.BackColor = Color.FromArgb(60, 60, 68);
+      buttons.Controls.Add(save); buttons.Controls.Add(cancel);
+      t.Controls.Add(buttons, 0, 4); t.SetColumnSpan(buttons, 2);
+
+      AcceptButton = save; CancelButton = cancel;
+      Controls.Add(t);
     }
   }
 
@@ -350,6 +410,7 @@ namespace AudioToggle {
         form = new StatusForm();
         if (tray.Icon != null) form.Icon = tray.Icon;
         form.ToggleClicked += (s, e) => { Log("Toggle from window"); Toggle(); };
+        form.SettingsClicked += (s, e) => ShowSettings();
         form.UpdateClicked += (s, e) => { if (updateAvailable) RunUpdate(); else { form.SetVersion("Checking for updates...", false); CheckForUpdate(); } };
       }
       form.Show(); form.WindowState = FormWindowState.Normal; form.Activate();
@@ -410,11 +471,42 @@ namespace AudioToggle {
 
     // ---- Auto-switch: follow the headset's power state (runs on the UI thread) ----
     public bool AutoSwitch = true;
-    public int PowerPollSeconds = 3;
+    public int PowerPollSeconds = 1;
+    public double OnDelay = 2, OffDelay = 4;   // seconds a new power state must hold before switching
+    DateTime pendingSince;
     Control ui;                 // hidden control used to get back onto the UI thread
     int headsetState = -2;      // -2 = no reading yet, 0 = off, 1 = on
-    int pendingState = -1, pendingCount;
+    int pendingState = -1;
     ToolStripMenuItem autoItem;
+
+    static void SaveSetting(string path, string key, string value) {
+      List<string> lines = File.Exists(path) ? new List<string>(File.ReadAllLines(path)) : new List<string>();
+      bool found = false;
+      for (int i = 0; i < lines.Count; i++) {
+        string t = lines[i].Trim();
+        int eq = t.IndexOf('=');
+        if (t.StartsWith("#") || eq <= 0) continue;
+        if (t.Substring(0, eq).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) { lines[i] = key + "=" + value; found = true; }
+      }
+      if (!found) lines.Add(key + "=" + value);
+      File.WriteAllLines(path, lines.ToArray());
+    }
+    static string Num(double v) { return v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
+
+    void ShowSettings() {
+      using (SettingsForm f = new SettingsForm(AutoSwitch, OnDelay, OffDelay)) {
+        DialogResult r = (form != null && form.Visible) ? f.ShowDialog(form) : f.ShowDialog();
+        if (r != DialogResult.OK) return;
+        AutoSwitch = f.Auto.Checked; OnDelay = (double)f.OnDelay.Value; OffDelay = (double)f.OffDelay.Value;
+        if (autoItem != null) autoItem.Checked = AutoSwitch;
+        try {
+          SaveSetting(ConfigPath, "AutoSwitch", AutoSwitch ? "true" : "false");
+          SaveSetting(ConfigPath, "HeadsetOnDelay", Num(OnDelay));
+          SaveSetting(ConfigPath, "HeadsetOffDelay", Num(OffDelay));
+        } catch (Exception ex) { Log("Saving settings failed: " + ex.Message); }
+        Log("Settings: auto=" + AutoSwitch + " onDelay=" + Num(OnDelay) + "s offDelay=" + Num(OffDelay) + "s");
+      }
+    }
 
     void OnPower(string text) {
       if (text != powerText) Log("Power: " + text);
@@ -426,8 +518,10 @@ namespace AudioToggle {
       // treat "not detected" as off too.
       if (st < 0 && text.StartsWith("Headset not detected") && headsetState >= 0) st = 0;
       if (st < 0) return;                                   // unknown: change nothing
-      if (st == pendingState) pendingCount++; else { pendingState = st; pendingCount = 1; }
-      if (pendingCount < 2 || st == headsetState) return;   // need 2 matching readings in a row
+      if (st != pendingState) { pendingState = st; pendingSince = DateTime.Now; }
+      if (st == headsetState) return;
+      double need = st == 1 ? OnDelay : OffDelay;
+      if ((DateTime.Now - pendingSince).TotalSeconds < need) return;   // must hold for the configured time
       int prev = headsetState;
       headsetState = st;
       Log("Headset is now " + (st == 1 ? "ON" : "OFF") + (prev == -2 ? " (first reading)" : ""));
@@ -509,8 +603,13 @@ namespace AudioToggle {
       menu.Items.Add("Toggle now", null, (s, e) => { Log("Toggle from tray"); Toggle(); });
       autoItem = new ToolStripMenuItem("Auto-switch with headset power");
       autoItem.CheckOnClick = true; autoItem.Checked = AutoSwitch;
-      autoItem.CheckedChanged += (s, e) => { AutoSwitch = autoItem.Checked; Log("Auto-switch " + (AutoSwitch ? "enabled" : "disabled")); };
+      autoItem.CheckedChanged += (s, e) => {
+        if (AutoSwitch == autoItem.Checked) return;
+        AutoSwitch = autoItem.Checked; Log("Auto-switch " + (AutoSwitch ? "enabled" : "disabled"));
+        try { SaveSetting(ConfigPath, "AutoSwitch", AutoSwitch ? "true" : "false"); } catch { }
+      };
       menu.Items.Add(autoItem);
+      menu.Items.Add("Settings...", null, (s, e) => ShowSettings());
       menu.Items.Add("Open settings", null, (s, e) => { try { Process.Start("notepad.exe", "\"" + ConfigPath + "\""); } catch { } });
       menu.Items.Add("Open log", null, (s, e) => { try { Process.Start("notepad.exe", "\"" + LogPath + "\""); } catch { } });
       menu.Items.Add("Restart (apply settings)", null, (s, e) => { RestartRequested = true; Application.ExitThread(); });
@@ -622,9 +721,13 @@ namespace AudioToggle {
         r.VersionPath  = Path.Combine(dir, "version.txt");
         r.UpdateScript = Path.Combine(dir, "Update.ps1");
         r.Repo         = Get(cfg, "UpdateRepo", "Benny79/audio-toggle");
-        int poll; if (int.TryParse(Get(cfg, "PollMs", "1500"), out poll)) r.PollMs = poll;
+        int poll; if (int.TryParse(Get(cfg, "PollMs", "1000"), out poll)) r.PollMs = poll;
         r.AutoSwitch = !Get(cfg, "AutoSwitch", "true").Equals("false", StringComparison.OrdinalIgnoreCase);
-        int pps; if (int.TryParse(Get(cfg, "PowerPollSeconds", "3"), out pps) && pps > 0) r.PowerPollSeconds = pps;
+        int pps; if (int.TryParse(Get(cfg, "PowerPollSeconds", "1"), out pps) && pps > 0) r.PowerPollSeconds = pps;
+        System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+        double d;
+        if (double.TryParse(Get(cfg, "HeadsetOnDelay", "2"), System.Globalization.NumberStyles.Float, inv, out d) && d >= 0) r.OnDelay = d;
+        if (double.TryParse(Get(cfg, "HeadsetOffDelay", "4"), System.Globalization.NumberStyles.Float, inv, out d) && d >= 0) r.OffDelay = d;
 
         r.Run();
 
